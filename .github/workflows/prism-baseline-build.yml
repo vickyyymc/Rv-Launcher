@@ -103,91 +103,13 @@ jobs:
                   }
               }
               auto* rust = bar->addAction(QStringLiteral("Mesin Rust"));
-              connect(rust, &QAction::triggered, m_mainWindow, [this] {
-                  const QString title = QStringLiteral("Mesin Rust");
-                  const QString dir = QCoreApplication::applicationDirPath() + QStringLiteral("/horizon-launcher");
-                  auto findExe = [&dir] {
-                      QDirIterator it(dir, { QStringLiteral("*launcher*.exe") }, QDir::Files, QDirIterator::Subdirectories);
-                      return it.hasNext() ? it.next() : QString();
-                  };
-                  QString exe = findExe();
-                  if (exe.isEmpty()) {
-                      if (QMessageBox::question(m_mainWindow, title, QStringLiteral("Unduh komponen Mesin Rust (sekitar 30 MB)?")) != QMessageBox::Yes)
-                          return;
-                      QProgressDialog progress(QStringLiteral("Mencari versi terbaru..."), QStringLiteral("Batal"), 0, 100, m_mainWindow);
-                      progress.setWindowModality(Qt::ApplicationModal);
-                      progress.setMinimumDuration(0);
-                      progress.setAutoClose(false);
-                      progress.setAutoReset(false);
-                      progress.show();
-                      auto fetch = [this, &progress](const QUrl& url, QByteArray& out) {
-                          QNetworkRequest request(url);
-                          request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("RVLauncher"));
-                          QNetworkReply* reply = network()->get(request);
-                          QEventLoop loop;
-                          QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
-                          QObject::connect(&progress, &QProgressDialog::canceled, reply, &QNetworkReply::abort);
-                          QObject::connect(reply, &QNetworkReply::downloadProgress, &progress, [&progress](qint64 done, qint64 total) {
-                              if (total > 0)
-                                  progress.setValue(static_cast<int>(done * 100 / total));
-                          });
-                          loop.exec();
-                          const bool ok = reply->error() == QNetworkReply::NoError;
-                          out = reply->readAll();
-                          reply->deleteLater();
-                          return ok;
-                      };
-                      auto fail = [this, &progress, &title](const QString& text) {
-                          const bool canceled = progress.wasCanceled();
-                          progress.close();
-                          if (!canceled)
-                              QMessageBox::warning(m_mainWindow, title, text);
-                      };
-                      QByteArray json;
-                      if (!fetch(QUrl(QStringLiteral("https://api.github.com/repos/horizon-rust/horizon/releases?per_page=30")), json))
-                          return fail(QStringLiteral("Gagal memeriksa versi. Cek koneksi internet."));
-                      QString link, digest;
-                      const QJsonArray releases = QJsonDocument::fromJson(json).array();
-                      for (const QJsonValue& release : releases) {
-                          if (!release[QStringLiteral("tag_name")].toString().startsWith(QStringLiteral("launcher@")) ||
-                              release[QStringLiteral("prerelease")].toBool())
-                              continue;
-                          const QJsonArray assets = release[QStringLiteral("assets")].toArray();
-                          for (const QJsonValue& asset : assets) {
-                              if (asset[QStringLiteral("name")].toString() == QStringLiteral("horizon-launcher-windows-x64.zip")) {
-                                  link = asset[QStringLiteral("browser_download_url")].toString();
-                                  digest = asset[QStringLiteral("digest")].toString();
-                              }
-                          }
-                          if (!link.isEmpty())
-                              break;
-                      }
-                      if (link.isEmpty() || digest.isEmpty())
-                          return fail(QStringLiteral("File Horizon tidak ditemukan."));
-                      progress.setLabelText(QStringLiteral("Mengunduh Mesin Rust..."));
-                      QByteArray zip;
-                      if (!fetch(QUrl(link), zip))
-                          return fail(QStringLiteral("Unduhan gagal."));
-                      const QString hash = QStringLiteral("sha256:") + QString::fromLatin1(QCryptographicHash::hash(zip, QCryptographicHash::Sha256).toHex());
-                      if (hash != digest)
-                          return fail(QStringLiteral("File unduhan rusak, silakan coba lagi."));
-                      QTemporaryFile file;
-                      if (!file.open() || file.write(zip) != zip.size())
-                          return fail(QStringLiteral("Gagal menyimpan file."));
-                      file.close();
-                      static_cast<void>(MMCZip::extractDir(file.fileName(), dir));
-                      progress.close();
-                      exe = findExe();
-                  }
-                  if (exe.isEmpty() || !QProcess::startDetached(exe, {}, QFileInfo(exe).absolutePath()))
-                      QMessageBox::warning(m_mainWindow, title, QStringLiteral("Horizon gagal dijalankan."));
-              });
+              connect(rust, &QAction::triggered, m_mainWindow, [this] { rv::startRustMode(m_mainWindow, network()); });
           }
 
           '@
           $content = $content.Replace($anchor, $code + $anchor)
-          $includes = 'QAction','QIcon','QPainter','QPixmap','QCoreApplication','QCryptographicHash','QDir','QDirIterator','QEventLoop','QFileInfo','QJsonArray','QJsonDocument','QJsonValue','QMessageBox','QNetworkAccessManager','QNetworkReply','QNetworkRequest','QProcess','QProgressDialog','QTemporaryFile','QToolBar','QUrl' | ForEach-Object { "#include <$_>" }
-          $content = $content.Replace('#include <QList>', "#include <QList>`n#include `"MMCZip.h`"`n" + ($includes -join "`n"))
+          $content = $content.Replace('#include <QList>', "#include <QList>`n#include <QAction>`n#include <QIcon>`n#include <QPainter>`n#include <QPixmap>`n#include <QToolBar>`n#include `"RvRustMode.h`"")
+          Copy-Item "branding/RvRustMode.h" "prism/launcher/RvRustMode.h" -Force
           [System.IO.File]::WriteAllText($file, $content, [System.Text.UTF8Encoding]::new($false))
 
       - name: Install Windows build tools
