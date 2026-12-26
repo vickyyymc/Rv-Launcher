@@ -234,3 +234,55 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           
+
+      - name: Build RV Launcher Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          if (!(Test-Path $iscc)) { throw "Inno Setup not found" }
+
+          $script = @'
+          [Setup]
+          AppId=RVLauncher.vickyyymc
+          AppName=RV Launcher
+          AppVersion=1.0.0
+          AppPublisher=vickyyymc
+          DefaultDirName={localappdata}\Programs\RVLauncher
+          DefaultGroupName=RV Launcher
+          PrivilegesRequired=lowest
+          ArchitecturesAllowed=x64
+          ArchitecturesInstallIn64BitMode=x64
+          SetupIconFile=..\branding\rv-logo.ico
+          UninstallDisplayIcon={app}\RVLauncher.exe
+          LicenseFile=..\prism\LICENSE
+          OutputDir=..\installer
+          OutputBaseFilename=RVLauncher-Setup
+          Compression=lzma2
+          SolidCompression=yes
+          CloseApplications=yes
+
+          [Files]
+          Source: "..\prism\install\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+          [Icons]
+          Name: "{autodesktop}\RV Launcher"; Filename: "{app}\RVLauncher.exe"; WorkingDir: "{app}"
+          Name: "{group}\RV Launcher"; Filename: "{app}\RVLauncher.exe"; WorkingDir: "{app}"
+
+          [Run]
+          Filename: "{app}\RVLauncher.exe"; Description: "Jalankan RV Launcher"; Flags: nowait postinstall skipifsilent
+          '@
+          New-Item -ItemType Directory -Force "build-installer" | Out-Null
+          Set-Content "build-installer/rv.iss" $script -Encoding utf8
+          & $iscc "build-installer/rv.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
+
+      - name: Upload RV Launcher Setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: RVLauncher-Setup
+          path: installer/RVLauncher-Setup.exe
+          if-no-files-found: error
+          retention-days: 14
