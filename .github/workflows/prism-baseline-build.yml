@@ -69,6 +69,57 @@ jobs:
           Copy-Item "branding/rv-logo.ico" "prism/program_info/prismlauncher.ico" -Force
           Copy-Item "branding/rv-logo.svg" "prism/program_info/org.prismlauncher.PrismLauncher.svg" -Force
 
+      - name: Hide Prism news bar
+        shell: pwsh
+        run: |
+          $file = "prism/launcher/Application.cpp"
+          $content = [System.IO.File]::ReadAllText($file)
+          $anchor = 'm_mainWindow->restoreGeometry('
+          if (!$content.Contains($anchor)) { throw "News bar patch target not found" }
+          $content = $content.Replace($anchor, 'if (auto* news = m_mainWindow->findChild<QToolBar*>("newsToolBar")) news->hide();' + "`n        " + $anchor)
+          $content = $content.Replace('#include <QList>', "#include <QList>`n#include <QToolBar>")
+          [System.IO.File]::WriteAllText($file, $content, [System.Text.UTF8Encoding]::new($false))
+
+      - name: Add Rust engine button
+        shell: pwsh
+        run: |
+          $file = "prism/launcher/Application.cpp"
+          $content = [System.IO.File]::ReadAllText($file)
+          $anchor = 'm_mainWindow->restoreGeometry('
+          if (!$content.Contains($anchor)) { throw "Rust button patch target not found" }
+
+          $code = @'
+          if (auto* bar = m_mainWindow->findChild<QToolBar*>("mainToolBar")) {
+              auto* rust = bar->addAction(QStringLiteral("Mesin Rust"));
+              connect(rust, &QAction::triggered, m_mainWindow, [this] {
+                  QSettings store(QStringLiteral("RVLauncher"), QStringLiteral("RustEngine"));
+                  QString path = store.value(QStringLiteral("horizonPath")).toString();
+                  if (!QFile::exists(path)) {
+                      QMessageBox box(QMessageBox::Question, QStringLiteral("Mesin Rust"),
+                                      QStringLiteral("Pilih file launcher Horizon, atau unduh dulu."), QMessageBox::Cancel, m_mainWindow);
+                      auto* pick = box.addButton(QStringLiteral("Pilih file"), QMessageBox::AcceptRole);
+                      auto* get = box.addButton(QStringLiteral("Unduh"), QMessageBox::ActionRole);
+                      box.exec();
+                      if (box.clickedButton() == get)
+                          QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/horizon-rust/horizon/releases?q=launcher-v&expanded=true")));
+                      if (box.clickedButton() != pick)
+                          return;
+                      path = QFileDialog::getOpenFileName(m_mainWindow, QStringLiteral("Pilih launcher Horizon"), QString(), QStringLiteral("Program (*.exe)"));
+                      if (path.isEmpty())
+                          return;
+                      store.setValue(QStringLiteral("horizonPath"), path);
+                  }
+                  if (!QProcess::startDetached(path, {}, QFileInfo(path).absolutePath()))
+                      QMessageBox::warning(m_mainWindow, QStringLiteral("Mesin Rust"), QStringLiteral("Horizon gagal dijalankan."));
+              });
+          }
+
+          '@
+          $content = $content.Replace($anchor, $code + $anchor)
+          $includes = 'QAction','QDesktopServices','QFile','QFileDialog','QFileInfo','QMessageBox','QProcess','QSettings','QToolBar','QUrl' | ForEach-Object { "#include <$_>" }
+          $content = $content.Replace('#include <QList>', "#include <QList>`n" + ($includes -join "`n"))
+          [System.IO.File]::WriteAllText($file, $content, [System.Text.UTF8Encoding]::new($false))
+
       - name: Install Windows build tools
         uses: ilammy/msvc-dev-cmd@v1
         with:
