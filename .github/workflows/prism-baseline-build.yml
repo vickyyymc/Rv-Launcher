@@ -1,3 +1,4 @@
+
 name: Prism Windows Baseline + RV Engine
 
 on:
@@ -15,18 +16,43 @@ permissions:
 
 jobs:
   build-windows-x64:
-    name: Build Prism baseline and RV Engine (Windows x64)
+    name: Build Prism and RV Engine
     runs-on: windows-2022
 
     steps:
       - name: Checkout RV Launcher
         uses: actions/checkout@v4
 
-      - name: Clone Prism source recursively
+      - name: Clone Prism source
         shell: pwsh
-        run: git clone --recursive --depth 1 --branch develop https://github.com/PrismLauncher/PrismLauncher.git prism
+        run: |
+          git clone --recursive --depth 1 --branch develop https://github.com/PrismLauncher/PrismLauncher.git prism
+          if ($LASTEXITCODE -ne 0) { throw "Prism clone failed" }
 
-      - name: Configure MSVC x64 environment
+      - name: Patch Windows DesktopServices compile error
+        shell: pwsh
+        run: |
+          $file = "prism/launcher/DesktopServices.cpp"
+          if (!(Test-Path $file)) { throw "DesktopServices.cpp not found" }
+
+          $content = [System.IO.File]::ReadAllText($file)
+          $old = 'return std::unexpected("Error creating shell link: " + message);'
+          $new = 'return std::unexpected(std::string("Error creating shell link: ") + winrt::to_string(message));'
+
+          if (!$content.Contains($old)) {
+            throw "Expected source line was not found. Prism source may have changed."
+          }
+
+          $content = $content.Replace($old, $new)
+          [System.IO.File]::WriteAllText(
+            $file,
+            $content,
+            [System.Text.UTF8Encoding]::new($false)
+          )
+
+          Write-Host "DesktopServices.cpp patch applied."
+
+      - name: Configure MSVC x64
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
@@ -42,32 +68,31 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
 
-      - name: Install Qt 6.8.3 (supported add-on modules only)
+      - name: Install Qt 6.8.3
         shell: pwsh
         run: |
           python -m pip install --upgrade pip aqtinstall
           aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O C:\Qt -m qtimageformats qtnetworkauth
           if ($LASTEXITCODE -ne 0) { throw "Qt installation failed" }
 
-      - name: Verify Qt CMake package
+      - name: Verify Qt
         shell: pwsh
         run: |
           $qt = "C:\Qt\6.8.3\msvc2022_64"
           if (!(Test-Path "$qt\lib\cmake\Qt6\Qt6Config.cmake")) {
-            throw "Qt6Config.cmake was not found at $qt"
+            throw "Qt6Config.cmake not found"
           }
-          Write-Host "Qt installation verified at $qt"
 
       - name: Build RV Engine DLL
         working-directory: rust/rv-engine
         run: cargo build --release --target x86_64-pc-windows-msvc
 
-      - name: Configure Prism with Windows MSVC preset
+      - name: Configure Prism
         working-directory: prism
         shell: pwsh
         run: |
           cmake --preset default -D CMAKE_PREFIX_PATH="C:\Qt\6.8.3\msvc2022_64" -D CMAKE_INSTALL_PREFIX="install"
-          if ($LASTEXITCODE -ne 0) { throw "Prism CMake configuration failed" }
+          if ($LASTEXITCODE -ne 0) { throw "Prism configuration failed" }
 
       - name: Build Prism
         working-directory: prism
@@ -82,14 +107,16 @@ jobs:
         run: |
           $install = "prism/install"
           $dll = "rust/rv-engine/target/x86_64-pc-windows-msvc/release/rv_engine.dll"
-          if (!(Test-Path $dll)) { throw "RV Engine DLL not found: $dll" }
-          if (!(Test-Path $install)) { throw "Prism install directory not found: $install" }
+
+          if (!(Test-Path $dll)) { throw "RV Engine DLL not found" }
+          if (!(Test-Path $install)) { throw "Install directory not found" }
+
           Copy-Item $dll $install
 
-      - name: Upload Windows baseline artifact
+      - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
-          name: prism-baseline-plus-rv-engine-windows-x64
+          name: RV-Launcher-Windows-x64
           path: prism/install/**
           if-no-files-found: error
           retention-days: 14
