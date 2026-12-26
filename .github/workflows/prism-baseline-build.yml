@@ -33,16 +33,23 @@ jobs:
         shell: pwsh
         run: |
           $file = "prism/launcher/DesktopServices.cpp"
-          if (!(Test-Path $file)) { throw "DesktopServices.cpp not found" }
+
+          if (!(Test-Path $file)) {
+            throw "DesktopServices.cpp not found"
+          }
 
           $content = [System.IO.File]::ReadAllText($file)
+
           $old = 'return std::unexpected("Error creating shell link: " + message);'
-         $new = 'return std::unexpected(QStringLiteral("Error creating shell link: ") + QString::fromWCharArray(message.c_str()));'
+
+          $new = 'return std::unexpected(QStringLiteral("Error creating shell link: ") + QString::fromWCharArray(message.c_str()));'
+
           if (!$content.Contains($old)) {
             throw "Expected source line was not found. Prism source may have changed."
           }
 
           $content = $content.Replace($old, $new)
+
           [System.IO.File]::WriteAllText(
             $file,
             $content,
@@ -78,6 +85,7 @@ jobs:
         shell: pwsh
         run: |
           $qt = "C:\Qt\6.8.3\msvc2022_64"
+
           if (!(Test-Path "$qt\lib\cmake\Qt6\Qt6Config.cmake")) {
             throw "Qt6Config.cmake not found"
           }
@@ -91,7 +99,10 @@ jobs:
         shell: pwsh
         run: |
           cmake --preset default -D CMAKE_PREFIX_PATH="C:\Qt\6.8.3\msvc2022_64" -D CMAKE_INSTALL_PREFIX="install"
-          if ($LASTEXITCODE -ne 0) { throw "Prism configuration failed" }
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Prism configuration failed"
+          }
 
       - name: Build Prism
         working-directory: prism
@@ -107,8 +118,13 @@ jobs:
           $install = "prism/install"
           $dll = "rust/rv-engine/target/x86_64-pc-windows-msvc/release/rv_engine.dll"
 
-          if (!(Test-Path $dll)) { throw "RV Engine DLL not found" }
-          if (!(Test-Path $install)) { throw "Install directory not found" }
+          if (!(Test-Path $dll)) {
+            throw "RV Engine DLL not found"
+          }
+
+          if (!(Test-Path $install)) {
+            throw "Install directory not found"
+          }
 
           Copy-Item $dll $install
 
