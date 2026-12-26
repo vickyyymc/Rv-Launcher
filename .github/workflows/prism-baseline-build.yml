@@ -90,34 +90,104 @@ jobs:
 
           $code = @'
           if (auto* bar = m_mainWindow->findChild<QToolBar*>("mainToolBar")) {
+              for (QToolBar* toolBar : m_mainWindow->findChildren<QToolBar*>()) {
+                  for (QAction* action : toolBar->actions()) {
+                      QPixmap pix = action->icon().pixmap(64, 64);
+                      if (pix.isNull())
+                          continue;
+                      QPainter painter(&pix);
+                      painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+                      painter.fillRect(pix.rect(), QColor(255, 107, 100));
+                      painter.end();
+                      action->setIcon(QIcon(pix));
+                  }
+              }
               auto* rust = bar->addAction(QStringLiteral("Mesin Rust"));
               connect(rust, &QAction::triggered, m_mainWindow, [this] {
-                  QSettings store(QStringLiteral("RVLauncher"), QStringLiteral("RustEngine"));
-                  QString path = store.value(QStringLiteral("horizonPath")).toString();
-                  if (!QFile::exists(path)) {
-                      QMessageBox box(QMessageBox::Question, QStringLiteral("Mesin Rust"),
-                                      QStringLiteral("Pilih file launcher Horizon, atau unduh dulu."), QMessageBox::Cancel, m_mainWindow);
-                      auto* pick = box.addButton(QStringLiteral("Pilih file"), QMessageBox::AcceptRole);
-                      auto* get = box.addButton(QStringLiteral("Unduh"), QMessageBox::ActionRole);
-                      box.exec();
-                      if (box.clickedButton() == get)
-                          QDesktopServices::openUrl(QUrl(QStringLiteral("https://github.com/horizon-rust/horizon/releases?q=launcher-v&expanded=true")));
-                      if (box.clickedButton() != pick)
+                  const QString title = QStringLiteral("Mesin Rust");
+                  const QString dir = QCoreApplication::applicationDirPath() + QStringLiteral("/horizon-launcher");
+                  auto findExe = [&dir] {
+                      QDirIterator it(dir, { QStringLiteral("*launcher*.exe") }, QDir::Files, QDirIterator::Subdirectories);
+                      return it.hasNext() ? it.next() : QString();
+                  };
+                  QString exe = findExe();
+                  if (exe.isEmpty()) {
+                      if (QMessageBox::question(m_mainWindow, title, QStringLiteral("Unduh komponen Mesin Rust (sekitar 30 MB)?")) != QMessageBox::Yes)
                           return;
-                      path = QFileDialog::getOpenFileName(m_mainWindow, QStringLiteral("Pilih launcher Horizon"), QString(), QStringLiteral("Program (*.exe)"));
-                      if (path.isEmpty())
-                          return;
-                      store.setValue(QStringLiteral("horizonPath"), path);
+                      QProgressDialog progress(QStringLiteral("Mencari versi terbaru..."), QStringLiteral("Batal"), 0, 100, m_mainWindow);
+                      progress.setWindowModality(Qt::ApplicationModal);
+                      progress.setMinimumDuration(0);
+                      progress.setAutoClose(false);
+                      progress.setAutoReset(false);
+                      progress.show();
+                      auto fetch = [this, &progress](const QUrl& url, QByteArray& out) {
+                          QNetworkRequest request(url);
+                          request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("RVLauncher"));
+                          QNetworkReply* reply = network()->get(request);
+                          QEventLoop loop;
+                          QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+                          QObject::connect(&progress, &QProgressDialog::canceled, reply, &QNetworkReply::abort);
+                          QObject::connect(reply, &QNetworkReply::downloadProgress, &progress, [&progress](qint64 done, qint64 total) {
+                              if (total > 0)
+                                  progress.setValue(static_cast<int>(done * 100 / total));
+                          });
+                          loop.exec();
+                          const bool ok = reply->error() == QNetworkReply::NoError;
+                          out = reply->readAll();
+                          reply->deleteLater();
+                          return ok;
+                      };
+                      auto fail = [this, &progress, &title](const QString& text) {
+                          const bool canceled = progress.wasCanceled();
+                          progress.close();
+                          if (!canceled)
+                              QMessageBox::warning(m_mainWindow, title, text);
+                      };
+                      QByteArray json;
+                      if (!fetch(QUrl(QStringLiteral("https://api.github.com/repos/horizon-rust/horizon/releases?per_page=30")), json))
+                          return fail(QStringLiteral("Gagal memeriksa versi. Cek koneksi internet."));
+                      QString link, digest;
+                      const QJsonArray releases = QJsonDocument::fromJson(json).array();
+                      for (const QJsonValue& release : releases) {
+                          if (!release[QStringLiteral("tag_name")].toString().startsWith(QStringLiteral("launcher@")) ||
+                              release[QStringLiteral("prerelease")].toBool())
+                              continue;
+                          const QJsonArray assets = release[QStringLiteral("assets")].toArray();
+                          for (const QJsonValue& asset : assets) {
+                              if (asset[QStringLiteral("name")].toString() == QStringLiteral("horizon-launcher-windows-x64.zip")) {
+                                  link = asset[QStringLiteral("browser_download_url")].toString();
+                                  digest = asset[QStringLiteral("digest")].toString();
+                              }
+                          }
+                          if (!link.isEmpty())
+                              break;
+                      }
+                      if (link.isEmpty() || digest.isEmpty())
+                          return fail(QStringLiteral("File Horizon tidak ditemukan."));
+                      progress.setLabelText(QStringLiteral("Mengunduh Mesin Rust..."));
+                      QByteArray zip;
+                      if (!fetch(QUrl(link), zip))
+                          return fail(QStringLiteral("Unduhan gagal."));
+                      const QString hash = QStringLiteral("sha256:") + QString::fromLatin1(QCryptographicHash::hash(zip, QCryptographicHash::Sha256).toHex());
+                      if (hash != digest)
+                          return fail(QStringLiteral("File unduhan rusak, silakan coba lagi."));
+                      QTemporaryFile file;
+                      if (!file.open() || file.write(zip) != zip.size())
+                          return fail(QStringLiteral("Gagal menyimpan file."));
+                      file.close();
+                      static_cast<void>(MMCZip::extractDir(file.fileName(), dir));
+                      progress.close();
+                      exe = findExe();
                   }
-                  if (!QProcess::startDetached(path, {}, QFileInfo(path).absolutePath()))
-                      QMessageBox::warning(m_mainWindow, QStringLiteral("Mesin Rust"), QStringLiteral("Horizon gagal dijalankan."));
+                  if (exe.isEmpty() || !QProcess::startDetached(exe, {}, QFileInfo(exe).absolutePath()))
+                      QMessageBox::warning(m_mainWindow, title, QStringLiteral("Horizon gagal dijalankan."));
               });
           }
 
           '@
           $content = $content.Replace($anchor, $code + $anchor)
-          $includes = 'QAction','QDesktopServices','QFile','QFileDialog','QFileInfo','QMessageBox','QProcess','QSettings','QToolBar','QUrl' | ForEach-Object { "#include <$_>" }
-          $content = $content.Replace('#include <QList>', "#include <QList>`n" + ($includes -join "`n"))
+          $includes = 'QAction','QIcon','QPainter','QPixmap','QCoreApplication','QCryptographicHash','QDir','QDirIterator','QEventLoop','QFileInfo','QJsonArray','QJsonDocument','QJsonValue','QMessageBox','QNetworkAccessManager','QNetworkReply','QNetworkRequest','QProcess','QProgressDialog','QTemporaryFile','QToolBar','QUrl' | ForEach-Object { "#include <$_>" }
+          $content = $content.Replace('#include <QList>', "#include <QList>`n#include `"MMCZip.h`"`n" + ($includes -join "`n"))
           [System.IO.File]::WriteAllText($file, $content, [System.Text.UTF8Encoding]::new($false))
 
       - name: Install Windows build tools
@@ -175,11 +245,11 @@ jobs:
             '            }',
             '            // RV Launcher Radeon-inspired theme',
             '            const QString rvThemePath = QCoreApplication::applicationDirPath() + "/rv-dark.qss";',
-            '            const QString rvBackgroundPath = QCoreApplication::applicationDirPath() + "/rv-anime-bg.png";',
+            '            const QString rvAppDir = QCoreApplication::applicationDirPath();',
             '            QFile rvThemeFile(rvThemePath);',
             '            if (rvThemeFile.open(QIODevice::ReadOnly | QIODevice::Text)) {',
             '                QString rvStyle = QString::fromUtf8(rvThemeFile.readAll());',
-            '                rvStyle.replace("@APPDIR@/rv-anime-bg.png", rvBackgroundPath);',
+            '                rvStyle.replace("@APPDIR@", rvAppDir);',
             '                app.setStyleSheet(rvStyle);',
             '                qInfo() << "RV Launcher theme loaded."; ',
             '            } else {',
@@ -224,6 +294,8 @@ jobs:
 
           Copy-Item "branding/rv-dark.qss" $install
           Copy-Item "branding/rv-anime-bg.png" $install
+          Copy-Item "branding/rv-btn.png" $install
+          Copy-Item "branding/rv-btn-hover.png" $install
           Copy-Item $dll $install
 
           Rename-Item "$install/prismlauncher.exe" "RVLauncher.exe"
