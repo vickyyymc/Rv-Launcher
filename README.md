@@ -1,4 +1,4 @@
-# RV Launcher for Windows — GitHub starter pack
+# RV Launcher for Windows 10
 
 This folder is a **Windows development overlay**, not a complete launcher yet.
 It provides RV branding, a small Rust native component, CMake integration helpers,
