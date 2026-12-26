@@ -1,38 +1,89 @@
-/* RV Launcher starter theme — adapt to the actual Prism widget object names. */
+
+/* RV Launcher - Radeon inspired theme */
+
 QWidget {
-    background-color: #111318;
-    color: #edf0f5;
-    selection-background-color: #b52b35;
-    selection-color: #ffffff;
+    color: #F4F3EE;
+    selection-background-color: #E0161F;
+    selection-color: #FFFFFF;
+    font-family: "Segoe UI";
 }
-QMainWindow, QDialog {
-    background-color: #111318;
+
+QMainWindow {
+    border-image: url("@APPDIR@/rv-anime-bg.png") 0 0 0 0 stretch stretch;
+    background-color: #121115;
 }
+
+QDialog#ResourceDownloadDialog {
+    border-image: url("@APPDIR@/rv-anime-bg.png") 0 0 0 0 stretch stretch;
+    background-color: #121115;
+    border: 1px solid #FF9A1F;
+    border-radius: 14px;
+}
+
+QDialog#ResourceDownloadDialog QWidget {
+    background-color: rgba(18, 17, 21, 190);
+}
+
+QDialog#ResourceDownloadDialog QPushButton {
+    background-color: #1B1720;
+    color: #F4F3EE;
+    border: 1px solid #FF9A1F;
+    border-radius: 8px;
+    padding: 8px 16px;
+}
+
+QDialog#ResourceDownloadDialog QPushButton:hover {
+    background-color: #8F2029;
+    border-color: #FF9A1F;
+}
+
 QPushButton {
-    background-color: #252a33;
-    color: #ffffff;
-    border: 1px solid #3b424e;
-    border-radius: 7px;
-    padding: 8px 14px;
+    background-color: #1B1720;
+    color: #F4F3EE;
+    border: 1px solid rgba(255, 154, 31, 110);
+    border-radius: 8px;
+    padding: 7px 12px;
 }
+
 QPushButton:hover {
-    background-color: #343b47;
-    border-color: #d43a45;
+    background-color: #35202A;
+    border-color: #FF9A1F;
 }
+
 QPushButton:pressed {
-    background-color: #8f2029;
+    background-color: #E0161F;
 }
-QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QTextEdit {
-    background-color: #1a1e25;
-    color: #edf0f5;
-    border: 1px solid #3b424e;
-    border-radius: 5px;
-    padding: 6px;
+
+QLineEdit, QComboBox, QSpinBox,
+QPlainTextEdit, QTextEdit {
+    background-color: rgba(27, 23, 32, 220);
+    color: #F4F3EE;
+    border: 1px solid #51404A;
+    border-radius: 7px;
+    padding: 7px;
 }
+
 QMenu, QMenuBar {
-    background-color: #191d24;
-    color: #edf0f5;
+    background-color: #1B1720;
+    color: #F4F3EE;
+    border: 1px solid #51404A;
 }
+
 QMenu::item:selected {
-    background-color: #8f2029;
+    background-color: #E0161F;
+    color: white;
+}
+
+QProgressBar {
+    background-color: #1B1720;
+    color: white;
+    border: 1px solid #51404A;
+    border-radius: 7px;
+    text-align: center;
+    min-height: 13px;
+}
+
+QProgressBar::chunk {
+    background-color: #FF9A1F;
+    border-radius: 6px;
 }
