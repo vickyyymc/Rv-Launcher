@@ -378,3 +378,76 @@ QToolBar::separator { background-color: #8F2029; height: 1px; width: 1px; margin
 QMenu { background-color: #1C0A0D; border: 1px solid #B8333C; }
 QMenu::item:selected { background-color: #9E1B25; }
 QAbstractScrollArea, QTreeView, QListView { background-color: rgba(20, 8, 10, 110); }
+
+/* ===== Bingkai daun maple ===== */
+QToolBar QToolButton {
+    background: transparent;
+    border: 15px solid transparent;
+    border-radius: 0px;
+    border-image: url("@APPDIR@/rv-btn.png") 18 18 18 18 stretch stretch;
+    padding: 0px 0px;
+    margin: 2px;
+    min-height: 18px;
+}
+QToolBar QToolButton:hover, QToolBar QToolButton:pressed, QToolBar QToolButton:checked {
+    background: transparent;
+    border-image: url("@APPDIR@/rv-btn-hover.png") 18 18 18 18 stretch stretch;
+}
+
+/* ===== Bingkai daun untuk semua tombol ===== */
+QPushButton, QDialog QToolButton {
+    background: transparent;
+    color: #FFE9E6;
+    border: 13px solid transparent;
+    border-radius: 0px;
+    border-image: url("@APPDIR@/rv-btn.png") 18 18 18 18 stretch stretch;
+    padding: -3px 4px;
+    min-height: 16px;
+}
+QPushButton:hover, QPushButton:pressed, QPushButton:checked, QPushButton:default,
+QDialog QToolButton:hover, QDialog QToolButton:pressed, QDialog QToolButton:checked {
+    background: transparent;
+    border-image: url("@APPDIR@/rv-btn-hover.png") 18 18 18 18 stretch stretch;
+}
+QPushButton:disabled, QDialog QToolButton:disabled { color: #9A7072; }
+QPushButton:disabled, QDialog QToolButton:disabled, QToolBar QToolButton:disabled {
+    background: transparent;
+    border-image: url("@APPDIR@/rv-btn.png") 18 18 18 18 stretch stretch;
+}
+
+/* ===== Bingkai daun untuk semua dialog ===== */
+QPushButton, QDialog QToolBar QToolButton {
+    background: transparent;
+    border: 15px solid transparent;
+    border-radius: 0px;
+    border-image: url("@APPDIR@/rv-btn.png") 18 18 18 18 stretch stretch;
+    padding: 0px 4px;
+    min-height: 18px;
+    min-width: 48px;
+}
+QPushButton:hover, QPushButton:pressed, QPushButton:checked, QPushButton:default {
+    background: transparent;
+    border-image: url("@APPDIR@/rv-btn-hover.png") 18 18 18 18 stretch stretch;
+}
+QPushButton:disabled { color: #9A7072; }
+
+/* Daftar menu samping dan tab */
+QListView::item:selected, QTreeView::item:selected, QTabBar::tab:selected {
+    background-color: rgba(196, 34, 44, 210);
+    border: 1px solid #FF786E;
+    border-radius: 6px;
+}
+QTabBar::tab {
+    background-color: rgba(50, 10, 15, 190);
+    border: 1px solid #8F2029;
+    border-radius: 6px;
+    padding: 6px 14px;
+    margin: 2px;
+}
+QDialog, QMainWindow { background-color: #16080A; }
+QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QTextEdit {
+    background-color: rgba(30, 8, 12, 220);
+    border: 1px solid #8F2029;
+    border-radius: 5px;
+}
+QCheckBox::indicator:checked, QRadioButton::indicator:checked { background-color: #E0333C; border: 1px solid #FF786E; }
