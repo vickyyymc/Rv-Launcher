@@ -48,6 +48,21 @@ jobs:
           $content = $content.Replace($old, $new)
           [System.IO.File]::WriteAllText($file, $content, [System.Text.UTF8Encoding]::new($false))
 
+      - name: Rename launcher to RV Launcher
+        shell: pwsh
+        run: |
+          $file = "prism/program_info/CMakeLists.txt"
+          $content = [System.IO.File]::ReadAllText($file)
+          $names = @{
+            'set(Launcher_CommonName "PrismLauncher")' = 'set(Launcher_CommonName "RVLauncher")'
+            'set(Launcher_DisplayName "Prism Launcher")' = 'set(Launcher_DisplayName "RV Launcher")'
+          }
+          foreach ($old in $names.Keys) {
+            if (!$content.Contains($old)) { throw "Rename target not found: $old" }
+            $content = $content.Replace($old, $names[$old])
+          }
+          [System.IO.File]::WriteAllText($file, $content, [System.Text.UTF8Encoding]::new($false))
+
       - name: Install Windows build tools
         uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -98,8 +113,7 @@ jobs:
             '            QFile rvThemeFile(rvThemePath);',
             '            if (rvThemeFile.open(QIODevice::ReadOnly | QIODevice::Text)) {',
             '                QString rvStyle = QString::fromUtf8(rvThemeFile.readAll());',
-            '                const QString rvBackgroundUrl = QUrl::fromLocalFile(rvBackgroundPath).toString();',
-            '                rvStyle.replace("@APPDIR@/rv-anime-bg.png", rvBackgroundUrl);',
+            '                rvStyle.replace("@APPDIR@/rv-anime-bg.png", rvBackgroundPath);',
             '                app.setStyleSheet(rvStyle);',
             '                qInfo() << "RV Launcher theme loaded."; ',
             '            } else {',
@@ -146,6 +160,8 @@ jobs:
           Copy-Item "branding/rv-anime-bg.png" $install
           Copy-Item $dll $install
 
+          Rename-Item "$install/prismlauncher.exe" "RVLauncher.exe"
+
           if (!(Test-Path "$install/rv-dark.qss")) { throw "RV theme missing from output" }
           if (!(Test-Path "$install/rv-anime-bg.png")) { throw "RV background missing from output" }
           if (!(Test-Path "$install/rv_engine.dll")) { throw "RV Engine DLL missing from output" }
@@ -157,4 +173,5 @@ jobs:
           path: prism/install/**
           if-no-files-found: error
           retention-days: 14
+
           
