@@ -42,18 +42,27 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
 
-      - name: Install Qt 6.8.3
+      - name: Install Qt 6.8.3 (supported add-on modules only)
         shell: pwsh
         run: |
           python -m pip install --upgrade pip aqtinstall
-          aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O C:\Qt -m qtimageformats qtnetworkauth qtsvg
+          aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O C:\Qt -m qtimageformats qtnetworkauth
           if ($LASTEXITCODE -ne 0) { throw "Qt installation failed" }
+
+      - name: Verify Qt CMake package
+        shell: pwsh
+        run: |
+          $qt = "C:\Qt\6.8.3\msvc2022_64"
+          if (!(Test-Path "$qt\lib\cmake\Qt6\Qt6Config.cmake")) {
+            throw "Qt6Config.cmake was not found at $qt"
+          }
+          Write-Host "Qt installation verified at $qt"
 
       - name: Build RV Engine DLL
         working-directory: rust/rv-engine
         run: cargo build --release --target x86_64-pc-windows-msvc
 
-      - name: Configure Prism with the documented Windows preset
+      - name: Configure Prism with Windows MSVC preset
         working-directory: prism
         shell: pwsh
         run: |
