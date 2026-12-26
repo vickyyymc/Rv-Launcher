@@ -15,7 +15,9 @@ permissions:
 
 jobs:
   build-windows-x64:
+    name: Build Prism baseline and RV Engine (Windows x64)
     runs-on: windows-2022
+
     steps:
       - name: Checkout RV Launcher
         uses: actions/checkout@v4
@@ -24,41 +26,58 @@ jobs:
         shell: pwsh
         run: git clone --recursive --depth 1 --branch develop https://github.com/PrismLauncher/PrismLauncher.git prism
 
+      - name: Configure MSVC x64 environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Rust
+      - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
+
+      - name: Install Qt 6.8.3
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip aqtinstall
+          aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O C:\Qt -m qtimageformats qtnetworkauth qtsvg
+          if ($LASTEXITCODE -ne 0) { throw "Qt installation failed" }
 
       - name: Build RV Engine DLL
         working-directory: rust/rv-engine
         run: cargo build --release --target x86_64-pc-windows-msvc
 
-      - name: Configure Prism baseline
+      - name: Configure Prism with the documented Windows preset
         working-directory: prism
-        run: cmake --preset default
+        shell: pwsh
+        run: |
+          cmake --preset windows_msvc -D CMAKE_PREFIX_PATH="C:\Qt\6.8.3\msvc2022_64" -D CMAKE_INSTALL_PREFIX="install"
+          if ($LASTEXITCODE -ne 0) { throw "Prism CMake configuration failed" }
 
-      - name: Build Prism baseline
+      - name: Build Prism
         working-directory: prism
-        run: cmake --build --preset default --config Release
+        run: cmake --build --preset windows_msvc --config Release
 
-      - name: Install Prism baseline
+      - name: Install Prism
         working-directory: prism
         run: cmake --install build --config Release
 
-      - name: Stage RV Engine beside baseline app
+      - name: Stage RV Engine DLL
         shell: pwsh
         run: |
-          $install = Resolve-Path "prism/install"
+          $install = "prism/install"
           $dll = "rust/rv-engine/target/x86_64-pc-windows-msvc/release/rv_engine.dll"
+          if (!(Test-Path $dll)) { throw "RV Engine DLL not found: $dll" }
+          if (!(Test-Path $install)) { throw "Prism install directory not found: $install" }
           Copy-Item $dll $install
 
-      - name: Upload baseline package
+      - name: Upload Windows baseline artifact
         uses: actions/upload-artifact@v4
         with:
           name: prism-baseline-plus-rv-engine-windows-x64
