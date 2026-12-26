@@ -63,6 +63,12 @@ jobs:
           }
           [System.IO.File]::WriteAllText($file, $content, [System.Text.UTF8Encoding]::new($false))
 
+      - name: Apply RV logo
+        shell: pwsh
+        run: |
+          Copy-Item "branding/rv-logo.ico" "prism/program_info/prismlauncher.ico" -Force
+          Copy-Item "branding/rv-logo.svg" "prism/program_info/org.prismlauncher.PrismLauncher.svg" -Force
+
       - name: Install Windows build tools
         uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -103,10 +109,19 @@ jobs:
 
           $content = $content.Replace(
             '#include <QPixmapCache>',
-            "#include <QPixmapCache>`n#include <QCoreApplication>`n#include <QFile>`n#include <QUrl>"
+            "#include <QPixmapCache>`n#include <QCoreApplication>`n#include <QFile>`n#include <QUrl>`n#include <QLibrary>"
           )
 
           $themeCode = @(
+            '            // Load the Rust engine and show its status in dialog titles',
+            '            QLibrary rvEngine(QCoreApplication::applicationDirPath() + "/rv_engine.dll");',
+            '            auto rvStatus = reinterpret_cast<const char* (*)()>(rvEngine.resolve("rv_engine_status"));',
+            '            if (rvStatus) {',
+            '                qInfo() << rvStatus();',
+            '                app.setApplicationDisplayName("RV Launcher (Rust Edition)");',
+            '            } else {',
+            '                qWarning() << "RV Engine not loaded:" << rvEngine.errorString();',
+            '            }',
             '            // RV Launcher Radeon-inspired theme',
             '            const QString rvThemePath = QCoreApplication::applicationDirPath() + "/rv-dark.qss";',
             '            const QString rvBackgroundPath = QCoreApplication::applicationDirPath() + "/rv-anime-bg.png";',
@@ -173,5 +188,4 @@ jobs:
           path: prism/install/**
           if-no-files-found: error
           retention-days: 14
-
           
