@@ -37,8 +37,7 @@ jobs:
 
           $content = [System.IO.File]::ReadAllText($file)
           $old = 'return std::unexpected("Error creating shell link: " + message);'
-          $new = 'return std::unexpected(std::string("Error creating shell link: ") + winrt::to_string(message));'
-
+         $new = 'return std::unexpected(QStringLiteral("Error creating shell link: ") + QString::fromWCharArray(message.c_str()));'
           if (!$content.Contains($old)) {
             throw "Expected source line was not found. Prism source may have changed."
           }
