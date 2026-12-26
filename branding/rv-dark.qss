@@ -404,7 +404,7 @@ QPushButton, QDialog QToolButton {
     padding: -3px 4px;
     min-height: 16px;
 }
-QPushButton:hover, QPushButton:pressed, QPushButton:checked, QPushButton:default,
+QPushButton:hover, QPushButton:pressed, QPushButton:checked,
 QDialog QToolButton:hover, QDialog QToolButton:pressed, QDialog QToolButton:checked {
     background: transparent;
     border-image: url("@APPDIR@/rv-btn-hover.png") 18 18 18 18 stretch stretch;
@@ -425,7 +425,7 @@ QPushButton, QDialog QToolBar QToolButton {
     min-height: 18px;
     min-width: 48px;
 }
-QPushButton:hover, QPushButton:pressed, QPushButton:checked, QPushButton:default {
+QPushButton:hover, QPushButton:pressed, QPushButton:checked {
     background: transparent;
     border-image: url("@APPDIR@/rv-btn-hover.png") 18 18 18 18 stretch stretch;
 }
@@ -451,3 +451,13 @@ QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QTextEdit {
     border-radius: 5px;
 }
 QCheckBox::indicator:checked, QRadioButton::indicator:checked { background-color: #E0333C; border: 1px solid #FF786E; }
+
+/* ===== Perbaikan: bingkai tetap ada saat disentuh, ditekan, atau nonaktif ===== */
+QPushButton:hover, QPushButton:pressed, QPushButton:checked, QPushButton:disabled,
+QToolBar QToolButton:hover, QToolBar QToolButton:pressed, QToolBar QToolButton:checked, QToolBar QToolButton:disabled,
+QDialog QToolButton:hover, QDialog QToolButton:pressed, QDialog QToolButton:checked, QDialog QToolButton:disabled,
+QDialog#ResourceDownloadDialog QPushButton:hover {
+    background: transparent;
+    border: 15px solid transparent;
+    border-radius: 0px;
+}
