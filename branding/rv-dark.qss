@@ -319,3 +319,42 @@ QDialog#ResourceDownloadDialog QPushButton:hover {
     background-color: #8F2029;
     color: #FFFFFF;
 }
+
+/* ===== Tema Bulan Merah: menimpa aturan di atas ===== */
+QAbstractScrollArea, QTreeView, QListView {
+    background-color: rgba(20, 8, 10, 150);
+    border: 1px solid #8F2029;
+    selection-background-color: rgba(224, 22, 31, 200);
+}
+QToolBar, QStatusBar, QMenuBar {
+    background-color: rgba(20, 8, 10, 200);
+    border: 1px solid #8F2029;
+}
+QToolBar QToolButton {
+    background-color: transparent;
+    border: 1px solid transparent;
+}
+QToolBar QToolButton:hover {
+    background-color: rgba(224, 22, 31, 140);
+    border: 1px solid #FF9A1F;
+}
+
+/* Popup unduhan / proses */
+QDialog#ProgressDialog, QDialog#ResourceDownloadDialog {
+    border-image: url("@APPDIR@/rv-anime-bg.png") 0 0 0 0 stretch stretch;
+    border: 1px solid #FF5A1F;
+}
+QDialog#ProgressDialog QLabel {
+    background-color: rgba(20, 8, 10, 200);
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+QProgressBar {
+    background-color: rgba(20, 8, 10, 220);
+    border: 1px solid #8F2029;
+}
+QProgressBar::chunk {
+    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #FFB11F, stop:0.5 #FF5A1F, stop:1 #E0161F);
+    border-radius: 6px;
+}
