@@ -1,0 +1,38 @@
+/* RV Launcher starter theme — adapt to the actual Prism widget object names. */
+QWidget {
+    background-color: #111318;
+    color: #edf0f5;
+    selection-background-color: #b52b35;
+    selection-color: #ffffff;
+}
+QMainWindow, QDialog {
+    background-color: #111318;
+}
+QPushButton {
+    background-color: #252a33;
+    color: #ffffff;
+    border: 1px solid #3b424e;
+    border-radius: 7px;
+    padding: 8px 14px;
+}
+QPushButton:hover {
+    background-color: #343b47;
+    border-color: #d43a45;
+}
+QPushButton:pressed {
+    background-color: #8f2029;
+}
+QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QTextEdit {
+    background-color: #1a1e25;
+    color: #edf0f5;
+    border: 1px solid #3b424e;
+    border-radius: 5px;
+    padding: 6px;
+}
+QMenu, QMenuBar {
+    background-color: #191d24;
+    color: #edf0f5;
+}
+QMenu::item:selected {
+    background-color: #8f2029;
+}
