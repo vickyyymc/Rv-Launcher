@@ -66,12 +66,12 @@ jobs:
         working-directory: prism
         shell: pwsh
         run: |
-          cmake --preset windows_msvc -D CMAKE_PREFIX_PATH="C:\Qt\6.8.3\msvc2022_64" -D CMAKE_INSTALL_PREFIX="install"
+          cmake --preset default -D CMAKE_PREFIX_PATH="C:\Qt\6.8.3\msvc2022_64" -D CMAKE_INSTALL_PREFIX="install"
           if ($LASTEXITCODE -ne 0) { throw "Prism CMake configuration failed" }
 
       - name: Build Prism
         working-directory: prism
-        run: cmake --build --preset windows_msvc --config Release
+        run: cmake --build --preset default --config Release
 
       - name: Install Prism
         working-directory: prism
