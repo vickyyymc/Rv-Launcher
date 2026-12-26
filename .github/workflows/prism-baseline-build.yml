@@ -1,4 +1,3 @@
-
 name: RV Launcher Windows Build
 
 on:
@@ -27,52 +26,27 @@ jobs:
         shell: pwsh
         run: |
           git clone --recursive --depth 1 --branch develop https://github.com/PrismLauncher/PrismLauncher.git prism
-          if ($LASTEXITCODE -ne 0) {
-            throw "Prism source download failed"
-          }
+          if ($LASTEXITCODE -ne 0) { throw "Prism source download failed" }
 
-      - name: Apply Windows compatibility patch
+      - name: Patch Windows compatibility and ArchiveWriter
         shell: pwsh
         run: |
           $file = "prism/launcher/DesktopServices.cpp"
           $content = [System.IO.File]::ReadAllText($file)
-
           $old = 'return std::unexpected("Error creating shell link: " + message);'
           $new = 'return std::unexpected(QStringLiteral("Error creating shell link: ") + QString::fromWCharArray(message.c_str()));'
-
-          if (!$content.Contains($old)) {
-            throw "DesktopServices patch target not found"
-          }
-
+          if (!$content.Contains($old)) { throw "DesktopServices patch target not found" }
           $content = $content.Replace($old, $new)
-          [System.IO.File]::WriteAllText(
-            $file, $content,
-            [System.Text.UTF8Encoding]::new($false)
-          )
+          [System.IO.File]::WriteAllText($file, $content, [System.Text.UTF8Encoding]::new($false))
 
-      - name: Patch ArchiveWriter
-        shell: pwsh
-        run: |
           $file = "prism/launcher/archive/ArchiveWriter.cpp"
           $content = [System.IO.File]::ReadAllText($file)
-
           $old = '.arg(err.message())'
           $new = '.arg(QString::fromStdString(err.message()))'
-
-          $count = ([regex]::Matches(
-            $content,
-            [regex]::Escape($old)
-          )).Count
-
-          if ($count -ne 2) {
-            throw "ArchiveWriter patch expected 2 matches, found $count"
-          }
-
+          $count = ([regex]::Matches($content, [regex]::Escape($old))).Count
+          if ($count -ne 2) { throw "ArchiveWriter patch expected 2 matches, found $count" }
           $content = $content.Replace($old, $new)
-          [System.IO.File]::WriteAllText(
-            $file, $content,
-            [System.Text.UTF8Encoding]::new($false)
-          )
+          [System.IO.File]::WriteAllText($file, $content, [System.Text.UTF8Encoding]::new($false))
 
       - name: Install Windows build tools
         uses: ilammy/msvc-dev-cmd@v1
@@ -90,178 +64,91 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
 
-      - name: Install Qt
+      - name: Install Qt 6.8.3
         shell: pwsh
         run: |
           python -m pip install --upgrade pip aqtinstall
           aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O C:\Qt -m qtimageformats qtnetworkauth
-          if ($LASTEXITCODE -ne 0) {
-            throw "Qt installation failed"
-          }
+          if ($LASTEXITCODE -ne 0) { throw "Qt installation failed" }
 
       - name: Verify RV branding assets
         shell: pwsh
         run: |
-          if (!(Test-Path "branding/rv-dark.qss")) {
-            throw "Missing branding/rv-dark.qss"
-          }
+          if (!(Test-Path "branding/rv-dark.qss")) { throw "Missing branding/rv-dark.qss" }
+          if (!(Test-Path "branding/rv-anime-bg.png")) { throw "Missing branding/rv-anime-bg.png" }
 
-          if (!(Test-Path "branding/rv-anime-bg.png")) {
-            throw "Missing branding/rv-anime-bg.png"
-          }
-
-          Write-Host "RV theme and background image found."
-
-      - name: Install RV theme into Prism source
+      - name: Install RV theme loader into Prism
         shell: pwsh
         run: |
           $file = "prism/launcher/main.cpp"
           $content = [System.IO.File]::ReadAllText($file)
 
-          if (!$content.Contains('#include <QPixmapCache>')) {
-            throw "Could not locate main.cpp include section"
-          }
-
-          if (!$content.Contains('Q_INIT_RESOURCE(shaders);')) {
-            throw "Could not locate Qt resource initialization"
-          }
+          if (!$content.Contains('#include <QPixmapCache>')) { throw "main.cpp include anchor not found" }
+          if (!$content.Contains('            return app.exec();')) { throw "main.cpp startup anchor not found" }
 
           $content = $content.Replace(
             '#include <QPixmapCache>',
-            "#include <QPixmapCache>`n#include <QFile>`n#include <QUrl>"
+            "#include <QPixmapCache>`n#include <QCoreApplication>`n#include <QFile>`n#include <QUrl>"
           )
 
-          $old = @'
-            Q_INIT_RESOURCE(shaders);
-            return app.exec();
-'@
+          $themeCode = @(
+            '            // RV Launcher Radeon-inspired theme',
+            '            const QString rvThemePath = QCoreApplication::applicationDirPath() + "/rv-dark.qss";',
+            '            const QString rvBackgroundPath = QCoreApplication::applicationDirPath() + "/rv-anime-bg.png";',
+            '            QFile rvThemeFile(rvThemePath);',
+            '            if (rvThemeFile.open(QIODevice::ReadOnly | QIODevice::Text)) {',
+            '                QString rvStyle = QString::fromUtf8(rvThemeFile.readAll());',
+            '                const QString rvBackgroundUrl = QUrl::fromLocalFile(rvBackgroundPath).toString();',
+            '                rvStyle.replace("@APPDIR@/rv-anime-bg.png", rvBackgroundUrl);',
+            '                app.setStyleSheet(rvStyle);',
+            '                qInfo() << "RV Launcher theme loaded."; ',
+            '            } else {',
+            '                qWarning() << "RV theme file could not be opened:" << rvThemePath;',
+            '            }',
+            ''
+          ) -join "`n"
 
-          $new = @'
-            Q_INIT_RESOURCE(shaders);
+          $anchor = '            return app.exec();'
+          $content = $content.Replace($anchor, $themeCode + $anchor)
 
-            // RV Launcher Radeon-inspired theme
-            const QString rvThemePath =
-                QCoreApplication::applicationDirPath() + "/rv-dark.qss";
-
-            const QString rvBackgroundPath =
-                QCoreApplication::applicationDirPath() + "/rv-anime-bg.png";
-
-            QFile rvThemeFile(rvThemePath);
-
-            if (rvThemeFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-                QString rvStyle = QString::fromUtf8(rvThemeFile.readAll());
-
-                const QString rvBackgroundUrl =
-                    QUrl::fromLocalFile(rvBackgroundPath).toString();
-
-                rvStyle.replace("@APPDIR@", rvBackgroundUrl);
-
-                app.setStyleSheet(rvStyle);
-
-                qInfo() << "RV Launcher theme loaded.";
-            } else {
-                qWarning() << "RV Launcher theme file could not be opened:"
-                           << rvThemePath;
-            }
-
-            return app.exec();
-'@
-
-          if (!$content.Contains($old)) {
-            throw "Could not find main.cpp theme insertion point"
-          }
-
-          $content = $content.Replace($old, $new)
-
-          [System.IO.File]::WriteAllText(
-            $file,
-            $content,
-            [System.Text.UTF8Encoding]::new($false)
-          )
-
+          [System.IO.File]::WriteAllText($file, $content, [System.Text.UTF8Encoding]::new($false))
           Write-Host "RV theme loader installed."
-
-      - name: Configure MSVC Qt
-        shell: pwsh
-        run: |
-          $qt = "C:\Qt\6.8.3\msvc2022_64"
-
-          if (!(Test-Path "$qt\lib\cmake\Qt6\Qt6Config.cmake")) {
-            throw "Qt installation not found"
-          }
 
       - name: Build RV Rust Engine
         working-directory: rust/rv-engine
         run: cargo build --release --target x86_64-pc-windows-msvc
 
-      - name: Configure Prism for RV Launcher
+      - name: Configure Prism
         working-directory: prism
         shell: pwsh
         run: |
-          cmake --preset default `
-            -D CMAKE_PREFIX_PATH="C:\Qt\6.8.3\msvc2022_64" `
-            -D CMAKE_INSTALL_PREFIX="install"
+          cmake --preset default -D CMAKE_PREFIX_PATH="C:\Qt\6.8.3\msvc2022_64" -D CMAKE_INSTALL_PREFIX="install"
+          if ($LASTEXITCODE -ne 0) { throw "CMake configuration failed" }
 
-          if ($LASTEXITCODE -ne 0) {
-            throw "CMake configuration failed"
-          }
-
-      - name: Build RV Launcher
+      - name: Build Prism
         working-directory: prism
         run: cmake --build --preset default --config Release
 
-      - name: Install RV Launcher
+      - name: Install Prism
         working-directory: prism
         run: cmake --install build --config Release
 
-      - name: Install RV theme assets
+      - name: Stage RV assets and Rust engine
         shell: pwsh
         run: |
           $install = "prism/install"
+          if (!(Test-Path $install)) { throw "Prism install directory not found" }
 
-          if (!(Test-Path $install)) {
-            throw "Prism install directory not found"
-          }
+          $dll = "rust/rv-engine/target/x86_64-pc-windows-msvc/release/rv_engine.dll"
+          if (!(Test-Path $dll)) { throw "RV Engine DLL not found" }
 
           Copy-Item "branding/rv-dark.qss" $install
           Copy-Item "branding/rv-anime-bg.png" $install
-
-          Write-Host "RV theme assets copied."
-
-      - name: Install RV Rust Engine DLL
-        shell: pwsh
-        run: |
-          $dll = "rust/rv-engine/target/x86_64-pc-windows-msvc/release/rv_engine.dll"
-          $install = "prism/install"
-
-          if (!(Test-Path $dll)) {
-            throw "RV Engine DLL not found"
-          }
-
           Copy-Item $dll $install
 
-      - name: Verify RV Launcher output
-        shell: pwsh
-        run: |
-          $install = "prism/install"
-
-          if (!(Test-Path $install)) {
-            throw "Build output missing"
-          }
-
-          if (!(Test-Path "$install/rv-dark.qss")) {
-            throw "RV theme missing from output"
-          }
-
-          if (!(Test-Path "$install/rv-anime-bg.png")) {
-            throw "RV background missing from output"
-          }
-
-          if (!(Test-Path "$install/rv_engine.dll")) {
-            throw "RV Engine DLL missing from output"
-          }
-
-          Write-Host "RV Launcher build files verified."
+          if (!(Test-Path "$install/rv-dark.qss")) { throw "RV theme missing from output" }
+          if (!(Test-Path "$install/rv-anime-bg.png")) { throw "RV background missing from output" }
+          if (!(Test-Path "$install/rv_engine.dll")) { throw "RV Engine DLL missing from output" }
 
       - name: Upload RV Launcher Windows x64
         uses: actions/upload-artifact@v4
