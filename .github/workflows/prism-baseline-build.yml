@@ -1,4 +1,3 @@
-
 name: Prism Windows Baseline + RV Engine
 
 on:
@@ -41,11 +40,10 @@ jobs:
           $content = [System.IO.File]::ReadAllText($file)
 
           $old = 'return std::unexpected("Error creating shell link: " + message);'
-
           $new = 'return std::unexpected(QStringLiteral("Error creating shell link: ") + QString::fromWCharArray(message.c_str()));'
 
           if (!$content.Contains($old)) {
-            throw "Expected source line was not found. Prism source may have changed."
+            throw "DesktopServices source line was not found."
           }
 
           $content = $content.Replace($old, $new)
@@ -56,7 +54,40 @@ jobs:
             [System.Text.UTF8Encoding]::new($false)
           )
 
-          Write-Host "DesktopServices.cpp patch applied."
+          Write-Host "DesktopServices patch applied."
+
+      - name: Patch ArchiveWriter std string conversion
+        shell: pwsh
+        run: |
+          $file = "prism/launcher/archive/ArchiveWriter.cpp"
+
+          if (!(Test-Path $file)) {
+            throw "ArchiveWriter.cpp not found"
+          }
+
+          $content = [System.IO.File]::ReadAllText($file)
+
+          $old = '.arg(err.message())'
+          $new = '.arg(QString::fromStdString(err.message()))'
+
+          $count = ([regex]::Matches(
+            $content,
+            [regex]::Escape($old)
+          )).Count
+
+          if ($count -ne 2) {
+            throw "Expected exactly 2 err.message() occurrences, found $count. Prism source may have changed."
+          }
+
+          $content = $content.Replace($old, $new)
+
+          [System.IO.File]::WriteAllText(
+            $file,
+            $content,
+            [System.Text.UTF8Encoding]::new($false)
+          )
+
+          Write-Host "ArchiveWriter patch applied to 2 locations."
 
       - name: Configure MSVC x64
         uses: ilammy/msvc-dev-cmd@v1
@@ -79,7 +110,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip aqtinstall
           aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O C:\Qt -m qtimageformats qtnetworkauth
-          if ($LASTEXITCODE -ne 0) { throw "Qt installation failed" }
+          if ($LASTEXITCODE -ne 0) {
+            throw "Qt installation failed"
+          }
 
       - name: Verify Qt
         shell: pwsh
@@ -135,3 +168,4 @@ jobs:
           path: prism/install/**
           if-no-files-found: error
           retention-days: 14
+          
