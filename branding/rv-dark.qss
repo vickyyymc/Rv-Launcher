@@ -358,3 +358,23 @@ QProgressBar::chunk {
         stop:0 #FFB11F, stop:0.5 #FF5A1F, stop:1 #E0161F);
     border-radius: 6px;
 }
+
+/* ===== Gaya bingkai merah ===== */
+QWidget { color: #FFE9E6; }
+QToolBar QToolButton, QStatusBar QToolButton {
+    background-color: rgba(70, 12, 18, 150);
+    border: 1px solid #B8333C;
+    border-radius: 6px;
+    padding: 6px 12px;
+    margin: 3px;
+}
+QToolBar QToolButton:hover, QToolBar QToolButton:checked {
+    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 rgba(120,15,24,220), stop:1 rgba(230,45,50,220));
+    border: 1px solid #FF6B6B;
+}
+QToolBar QToolButton:disabled { color: #9A7072; border-color: #5A2227; }
+QToolBar::separator { background-color: #8F2029; height: 1px; width: 1px; margin: 4px; }
+QMenu { background-color: #1C0A0D; border: 1px solid #B8333C; }
+QMenu::item:selected { background-color: #9E1B25; }
+QAbstractScrollArea, QTreeView, QListView { background-color: rgba(20, 8, 10, 110); }
